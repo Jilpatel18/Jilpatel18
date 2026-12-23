@@ -190,13 +190,36 @@ def card(cfg, d):
 </svg>
 """
 
+def button(label, accent):
+    w = len(label) * 9.6 + 56
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0f}" height="40" viewBox="0 0 {w:.0f} 40" font-family="{FONT}">'
+            f'<rect x="1" y="1" width="{w - 2:.0f}" height="38" rx="9" fill="#191a36" stroke="{accent}" stroke-width="2"/>'
+            + text(16, 26, label, 16, "#ffffff", 'font-weight="bold"')
+            + text(w - 30, 26, "↗", 16, accent) + "</svg>\n")
+
 def readme(cfg, version):
-    links = [(k, f"https://github.com/{USER}/{k}") for k in cfg["projects"]]
-    links += [(k, v) for k, v in cfg["contact"].items() if k != "GitHub"]
-    row = " · ".join(f'<a href="{html.escape(u)}">{html.escape(k)}</a>' for k, u in links)
+    """README with the card, then one clickable button per project and contact link."""
+    os.makedirs("assets/buttons", exist_ok=True)
+    for old in os.listdir("assets/buttons"):
+        os.remove(os.path.join("assets/buttons", old))
+    rows = []
+    for kind, accent, links in [
+            ("project", "#d8a6ff", [(k, f"https://github.com/{USER}/{k}") for k in cfg["projects"]]),
+            ("contact", "#4fe3d8", list(cfg["contact"].items()))]:
+        row = []
+        for label, url in links:
+            svg = button(label, accent)
+            name = "".join(c if c.isalnum() else "-" for c in f"{kind}-{label}").lower()
+            path = f"assets/buttons/{name}.svg"
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(svg)
+            tag = hashlib.sha1(svg.encode()).hexdigest()[:8]
+            row.append(f'<a href="{html.escape(url)}"><img src="{path}?v={tag}" height="36" alt="{html.escape(label)}" /></a>')
+        rows.append("\n".join(row))
     alt = html.escape(f'{cfg["name"]}: {cfg["role"]}, {cfg["location"]}')
     return ("<!-- Generated file. Edit profile.json instead: changes here are overwritten. -->\n"
-            f'<div align="center">\n\n<img src="assets/profile.svg?v={version}" width="100%" alt="{alt}" />\n\n{row}\n\n</div>\n')
+            f'<div align="center">\n\n<img src="assets/profile.svg?v={version}" width="100%" alt="{alt}" />\n\n'
+            + "\n<br />\n".join(rows) + "\n\n</div>\n")
 
 if __name__ == "__main__":
     with open("profile.json", encoding="utf-8") as f:

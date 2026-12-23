@@ -1,12 +1,9 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/Jilpatel18/Jilpatel18/main/assets/developer-room.svg" width="100%" alt="Pixel-art developer workspace banner" />
+<img src="assets/profile-card.svg" width="100%" alt="Pixel-art developer room with Jil Patel's bio and GitHub stats" />
 
-### Hey, I'm Jil Patel 👋
-
-**Developer | Cybersecurity Enthusiast | Rust & Backend Learner**
-
-*I enjoy understanding how systems work, building useful software, and learning how to make it more secure.*
+<a href="https://github.com/Jilpatel18/Stem-OS"><img src="assets/repo-1.svg" width="49%" alt="Stem-OS: game-based STEM learning platform" /></a>
+<a href="https://github.com/Jilpatel18/File-Manager-Bash"><img src="assets/repo-2.svg" width="49%" alt="File Manager Bash: terminal file manager" /></a>
 
 [![GitHub](https://img.shields.io/badge/GitHub-Jilpatel18-111827?style=for-the-badge&logo=github)](https://github.com/Jilpatel18)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0A66C2?style=for-the-badge&logo=linkedin)](https://www.linkedin.com/in/jilvaghasiya18/)
@@ -78,14 +75,6 @@ Rust ownership and lifetimes, backend APIs, systems concepts, Linux tooling, and
 </tr>
 </table>
 
-## GitHub stats
-
-<div align="center">
-<img height="165" src="https://github-readme-stats.vercel.app/api?username=Jilpatel18&show_icons=true&hide_border=true&bg_color=0d1117&title_color=57d6b0&icon_color=e3b45d&text_color=c9d1d9&rank_icon=github" alt="GitHub statistics" />
-<img height="165" src="https://streak-stats.demolab.com?user=Jilpatel18&hide_border=true&background=0d1117&ring=57d6b0&fire=e3b45d&currStreakLabel=57d6b0&sideLabels=c9d1d9&dates=8b949e" alt="GitHub streak" />
-<img width="60%" src="https://github-readme-stats.vercel.app/api/top-langs/?username=Jilpatel18&layout=compact&hide_border=true&bg_color=0d1117&title_color=57d6b0&text_color=c9d1d9" alt="Most used languages" />
-</div>
-
 ## currently learning
 
 - **Rust:** ownership, borrowing, lifetimes, error handling, and backend development.
@@ -96,6 +85,7 @@ Rust ownership and lifetimes, backend APIs, systems concepts, Linux tooling, and
 ## connect
 
 <div align="center">
+
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Jil%20Vaghasiya-0A66C2?style=flat-square&logo=linkedin)](https://www.linkedin.com/in/jilvaghasiya18/)
 [![X](https://img.shields.io/badge/X-@sudo__apt__jil__18-111111?style=flat-square&logo=x)](https://x.com/sudo_apt_jil_18)
 [![LeetCode](https://img.shields.io/badge/LeetCode-MrRobot__23-FFA116?style=flat-square&logo=leetcode&logoColor=black)](https://leetcode.com/u/MrRobot_23/)

@@ -1,13 +1,15 @@
 name: Update profile
 on:
   schedule:
-    - cron: "30 18 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [profile.json, "art/**", scripts/update_profile.py, .github/workflows/update-profile.yml]
 permissions:
   contents: write
+concurrency:
+  group: update-profile
+  cancel-in-progress: true
 jobs:
   update:
     runs-on: ubuntu-latest

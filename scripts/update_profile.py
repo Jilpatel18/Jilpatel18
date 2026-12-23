@@ -1,5 +1,5 @@
 """Draws assets/profile.svg and README.md from profile.json and live GitHub data."""
-import base64, datetime as dt, html, io, json, os, textwrap, urllib.request
+import base64, datetime as dt, hashlib, html, io, json, os, textwrap, urllib.request
 from collections import Counter
 from PIL import Image, ImageFilter
 
@@ -190,13 +190,13 @@ def card(cfg, d):
 </svg>
 """
 
-def readme(cfg):
+def readme(cfg, version):
     links = [(k, f"https://github.com/{USER}/{k}") for k in cfg["projects"]]
     links += [(k, v) for k, v in cfg["contact"].items() if k != "GitHub"]
     row = " · ".join(f'<a href="{html.escape(u)}">{html.escape(k)}</a>' for k, u in links)
     alt = html.escape(f'{cfg["name"]}: {cfg["role"]}, {cfg["location"]}')
     return ("<!-- Generated file. Edit profile.json instead: changes here are overwritten. -->\n"
-            f'<div align="center">\n\n<img src="assets/profile.svg" width="100%" alt="{alt}" />\n\n{row}\n\n</div>\n')
+            f'<div align="center">\n\n<img src="assets/profile.svg?v={version}" width="100%" alt="{alt}" />\n\n{row}\n\n</div>\n')
 
 if __name__ == "__main__":
     with open("profile.json", encoding="utf-8") as f:
@@ -204,6 +204,8 @@ if __name__ == "__main__":
     data = fetch() if os.environ.get("PROFILE_TOKEN") else {}
     os.makedirs("assets", exist_ok=True)
     with open("assets/profile.svg", "w", encoding="utf-8") as f:
-        f.write(card(cfg, data))
+        picture = card(cfg, data)
+        f.write(picture)
     with open("README.md", "w", encoding="utf-8") as f:
-        f.write(readme(cfg))
+        # a new address whenever the card changes, so browsers do not show a cached copy
+        f.write(readme(cfg, hashlib.sha1(picture.encode()).hexdigest()[:8]))

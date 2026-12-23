@@ -1,10 +1,10 @@
-"""Builds README.md as plain text from profile.json and live GitHub data."""
-import datetime as dt, html, io, json, os, textwrap, urllib.request
+"""Draws assets/profile.svg and README.md from profile.json and live GitHub data."""
+import base64, datetime as dt, html, io, json, os, textwrap, urllib.request
 from collections import Counter
 from PIL import Image, ImageFilter
 
 USER = "Jilpatel18"
-ART, GAP, INFO = 40, 3, 54   # column widths
+COLS, CW, LH = 84, 4.95, 7.6   # ASCII grid: columns, cell width, line height
 
 def gql(query, **variables):
     req = urllib.request.Request("https://api.github.com/graphql",
@@ -55,78 +55,155 @@ def fetch():
             "uptime": f"{months // 12} years, {months % 12} months on GitHub",
             "languages": ", ".join(n for n, _ in langs.most_common(4)), "avatar": avatar}
 
-def ascii_art(source):
+FONT = "ui-monospace,SFMono-Regular,Consolas,Menlo,'DejaVu Sans Mono',monospace"
+
+def text(x, y, s, size=16, fill="#e6e8f2", extra=""):
+    # textLength pins the width, so the layout is the same with any monospace font
+    return (f'<text x="{x:.1f}" y="{y}" font-size="{size}" fill="{fill}" textLength="{len(s) * size * 0.6:.1f}" '
+            f'lengthAdjust="spacingAndGlyphs" xml:space="preserve" {extra}>{html.escape(s)}</text>')
+
+def mix(a, b, t):
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b))
+
+def ascii_art(source, x0, y0, w, h):
+    """Coloured ASCII: denser and brighter characters mean a brighter pixel."""
     im = Image.open(source).convert("RGBA")
     box = im.getchannel("A").point(lambda a: 255 if a > 128 else 0).getbbox()
-    im = im.crop(box).filter(ImageFilter.UnsharpMask(2, 180, 0))
-    small = im.resize((ART, round(ART * im.height / im.width * 0.46)), Image.LANCZOS)
-    ramp = " .:-=+*#%@"
-    lines = []
-    for y in range(small.height):
-        line = ""
-        for x in range(small.width):
+    im = im.crop(box)
+    im = im.crop((round(im.width * 0.1), 0, round(im.width * 0.9), im.height)).filter(ImageFilter.UnsharpMask(2, 220, 0))
+    rows = round(COLS * im.height / im.width * CW / LH)
+    if rows * LH > h:
+        rows = int(h // LH)
+    cols = min(COLS, round(rows * LH * im.width / im.height / CW))
+    small = im.resize((cols, rows), Image.LANCZOS)
+    left, top = x0 + (w - cols * CW) / 2, y0 + (h - rows * LH) / 2
+    out = []
+    for y in range(rows):
+        spans = []  # [colour, characters, x positions]
+        for x in range(cols):
             r, g, b, a = small.getpixel((x, y))
-            light = (0.3 * r + 0.59 * g + 0.11 * b) / 255
-            line += " " if a < 110 else ramp[max(1, round(min(1, 0.12 + light ** 0.7) * 9))]
-        lines.append(line)
-    return lines
+            if a < 110:
+                continue
+            l = (0.3 * r + 0.59 * g + 0.11 * b) / 255
+            if b > r + 60 and b > 130:             # glowing blue
+                colour, char = "#4fe0ff", "#"
+            elif l > 0.5:                          # face, shirt, highlights: solid and warm
+                colour = mix((214, 164, 140), (255, 240, 225), round((l - 0.5) * 12) / 6)
+                char = "@" if l > 0.72 else "%"
+            elif l > 0.2:                          # hands, folds, edges
+                colour, char = mix((135, 128, 200), (225, 220, 255), round((l - 0.2) * 10) / 3), "*" if l > 0.33 else "+"
+            elif l > 0.07:                         # hood and jacket
+                colour, char = "#6f68b8", "=" if l > 0.12 else "-"
+            else:                                  # black: glasses, tie, hair shadow
+                colour, char = "#474284", ":"
+            if not spans or spans[-1][0] != colour:
+                spans.append([colour, "", []])
+            spans[-1][1] += char
+            spans[-1][2].append(f"{left + x * CW:.1f}")
+        line = "".join(f'<tspan x="{" ".join(xs)}" fill="{c}">{html.escape(s)}</tspan>' for c, s, xs in spans)
+        out.append(f'<text y="{top + (y + 1) * LH:.1f}" font-size="8.6" font-weight="bold">{line}</text>')
+    return "".join(out)
 
-# Every info line is (visible width, html)
-def plain(s):
-    return (len(s), html.escape(s))
+def field(x, y, width, label, value, size=16):
+    cw = size * 0.6
+    room = int(width / cw) - len(label) - 7
+    value = str(value) if len(str(value)) <= room else str(value)[: room - 1] + "…"
+    start = x + (len(label) + 3) * cw + 8
+    end = x + width - len(value) * cw - 8
+    dots = f'<line x1="{start:.1f}" y1="{y - 3}" x2="{end:.1f}" y2="{y - 3}" stroke="#7c80a8" stroke-width="2" stroke-dasharray="2 6"/>'
+    return (text(x, y, "·", size) + text(x + 2 * cw, y, label + ":", size, "#4fe3d8", 'font-weight="bold"')
+            + dots + text(x + width - len(value) * cw, y, value, size))
 
-def title(s, lead="─ "):
-    head = lead + s + " "
-    return (INFO, html.escape(lead) + f"<b>{html.escape(s)}</b> " + "─" * max(0, INFO - len(head)))
-
-def field(label, value, width=INFO, url=None):
-    value = str(value)
-    value = value[: width - len(label) - 6]
-    dots = "." * max(1, width - len(label) - len(value) - 5)
-    shown = html.escape(value)
-    if url:
-        shown = f'<a href="{html.escape(url)}">{shown}</a>'
-    return (width, f"· <b>{label}:</b> {dots} {shown}")
-
-def info_lines(cfg, d):
+def card(cfg, d):
+    X, W = 492, 560
     get = lambda k: d.get(k, "...")
-    langs = cfg["languages"] if cfg["languages"] != "auto" else get("languages")
-    out = [title(f"{USER.lower()}@github", ""), field("Name", cfg["name"]), field("Role", cfg["role"]),
-           field("Host", cfg["host"]), field("Location", cfg["location"]), field("Uptime", get("uptime")),
-           field("Languages", langs), plain(""), title("About")]
-    out += [plain("  " + l) for l in textwrap.wrap(cfg["about"], INFO - 2)]
-    out += [plain(""), title("Contact")]
-    for label, url in cfg["contact"].items():
-        out.append(field(label, url.split("//")[-1].removeprefix("www.").rstrip("/"), url=url))
-    out += [plain(""), title("Projects")]
-    for repo, note in cfg["projects"].items():
-        w, line = field(repo, note)
-        out.append((w, line.replace(f"<b>{repo}:</b>", f'<b><a href="https://github.com/{USER}/{repo}">{repo}</a>:</b>')))
-    out += [plain(""), title("GitHub Stats")]
-    for a, b in [("Repos", "Stars"), ("Followers", "Following"), ("Contributions", "Active days"), ("Streak", "Best streak")]:
-        left, right = field(a, get(a), 26), field(b, get(b), 25)
-        out.append((INFO, f"{left[1]} | {right[1]}"))
-    return out
+    body, y = [], 92
 
-def build(cfg, d):
+    def header(title, lead="─ ", fill="#e6e8f2"):
+        head = lead + title
+        rule = X + len(head) * 9.6 + 10
+        return (text(X, y, head, 16, fill, 'font-weight="bold"')
+                + f'<line x1="{rule:.0f}" y1="{y - 5}" x2="{X + W}" y2="{y - 5}" stroke="#8e8fb8"/>')
+
+    body.append(header(f"{USER.lower()}@github", "", "#d8a6ff"))
+    y += 26
+    langs = cfg["languages"] if cfg["languages"] != "auto" else get("languages")
+    for label, value in [("Name", cfg["name"]), ("Role", cfg["role"]), ("Host", cfg["host"]),
+                         ("Location", cfg["location"]), ("Uptime", get("uptime")), ("Languages", langs)]:
+        body.append(field(X, y, W, label, value))
+        y += 23
+    y += 16
+    body.append(header("About"))
+    y += 24
+    for line in textwrap.wrap(cfg["about"], 55):
+        body.append(text(X + 19, y, line))
+        y += 22
+    for title, items in [("Contact", [(k, v.split("//")[-1].removeprefix("www.").rstrip("/")) for k, v in cfg["contact"].items()]),
+                         ("Projects", list(cfg["projects"].items()))]:
+        y += 16
+        body.append(header(title))
+        y += 25
+        for label, value in items:
+            body.append(field(X, y, W, label, value))
+            y += 23
+    y += 16
+    body.append(header("GitHub Stats"))
+    y += 25
+    for a, b in [("Repos", "Stars"), ("Followers", "Following"), ("Contributions", "Active days"), ("Streak", "Best streak")]:
+        body.append(field(X, y, 270, a, get(a)) + text(X + 279, y, "|", 16, "#7c80a8") + field(X + 298, y, W - 298, b, get(b)))
+        y += 23
+    height = y + 14
+
+    px, py, pw, ph = 28, 74, 436, height - 100
     source = cfg["ascii_image"]
     if source == "avatar":
         source = io.BytesIO(d["avatar"]) if d.get("avatar") else None
-    art = ascii_art(source) if source else []
-    info = info_lines(cfg, d)
-    height = max(len(art), len(info))
-    top = lambda block: (height - len(block)) // 2
-    rows = []
-    for i in range(height):
-        a = art[i - top(art)] if 0 <= i - top(art) < len(art) else ""
-        b = info[i - top(info)][1] if 0 <= i - top(info) < len(info) else ""
-        rows.append((html.escape(a) + " " * (ART - len(a) + GAP) + b).rstrip())
-    note = "<!-- Generated file. Edit profile.json instead: changes here are overwritten. -->"
-    return note + "\n<pre>\n" + "\n".join(rows) + "\n</pre>\n"
+    art = photo = ""
+    if source:
+        raw = source.getvalue() if isinstance(source, io.BytesIO) else open(source, "rb").read()
+        art = ascii_art(io.BytesIO(raw), px + 8, py + 8, pw - 16, ph - 16)
+        thumb = io.BytesIO()
+        Image.open(io.BytesIO(raw)).convert("RGBA").resize((160, 160), Image.LANCZOS).save(thumb, "PNG")
+        cx, cy = px + pw - 52, py + ph - 52
+        photo = (f'<circle cx="{cx}" cy="{cy}" r="44" fill="#f4c95d" stroke="#1b1c3a" stroke-width="4"/>'
+                 f'<clipPath id="c"><circle cx="{cx}" cy="{cy}" r="42"/></clipPath>'
+                 f'<image x="{cx - 44}" y="{cy - 40}" width="88" height="88" clip-path="url(#c)" '
+                 f'href="data:image/png;base64,{base64.b64encode(thumb.getvalue()).decode()}"/>')
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="{height}" viewBox="0 0 1080 {height}" font-family="{FONT}">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2360"/><stop offset=".5" stop-color="#191a36"/><stop offset="1" stop-color="#06333f"/></linearGradient>
+<radialGradient id="glow" cx=".55" cy="0" r=".55"><stop offset="0" stop-color="#8a2f7a" stop-opacity=".8"/><stop offset="1" stop-color="#8a2f7a" stop-opacity="0"/></radialGradient>
+</defs>
+<rect x="1" y="1" width="1078" height="{height - 2}" rx="20" fill="url(#bg)" stroke="#4a4a7c" stroke-width="2"/>
+<rect x="1" y="1" width="1078" height="{height - 2}" rx="20" fill="url(#glow)"/>
+<circle cx="34" cy="28" r="7" fill="#ff5f57"/><circle cx="57" cy="28" r="7" fill="#febc2e"/><circle cx="80" cy="28" r="7" fill="#28c840"/>
+<rect x="110" y="10" width="160" height="38" rx="7" fill="#ffffff" opacity=".09"/>
+{text(128, 35, "README.md", 17, extra='font-weight="bold"')}
+{text(1054 - len(USER + "~/") * 9, 34, "~/" + USER, 15, "#a9abd0")}
+<line x1="1" y1="56" x2="1079" y2="56" stroke="#ffffff" opacity=".12"/>
+<rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="10" fill="#0e0f26" opacity=".72" stroke="#6b6da8"/>
+{art}
+<rect x="{px}" y="{py}" width="{pw}" height="2" fill="#5ce1ff" opacity=".55"><animate attributeName="y" values="{py};{py + ph - 2};{py}" dur="8s" repeatCount="indefinite"/></rect>
+{photo}
+{"".join(body)}
+</svg>
+"""
+
+def readme(cfg):
+    links = [(k, f"https://github.com/{USER}/{k}") for k in cfg["projects"]]
+    links += [(k, v) for k, v in cfg["contact"].items() if k != "GitHub"]
+    row = " · ".join(f'<a href="{html.escape(u)}">{html.escape(k)}</a>' for k, u in links)
+    alt = html.escape(f'{cfg["name"]}: {cfg["role"]}, {cfg["location"]}')
+    return ("<!-- Generated file. Edit profile.json instead: changes here are overwritten. -->\n"
+            f'<div align="center">\n\n<img src="assets/profile.svg" width="100%" alt="{alt}" />\n\n{row}\n\n</div>\n')
 
 if __name__ == "__main__":
     with open("profile.json", encoding="utf-8") as f:
         cfg = json.load(f)
     data = fetch() if os.environ.get("PROFILE_TOKEN") else {}
+    os.makedirs("assets", exist_ok=True)
+    with open("assets/profile.svg", "w", encoding="utf-8") as f:
+        f.write(card(cfg, data))
     with open("README.md", "w", encoding="utf-8") as f:
-        f.write(build(cfg, data))
+        f.write(readme(cfg))

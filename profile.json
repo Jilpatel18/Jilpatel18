@@ -12,9 +12,8 @@
     "LeetCode": "https://leetcode.com/u/MrRobot_23/"
   },
   "projects": {
-    "Stem-OS": "Game-based STEM learning",
-    "File-Manager-Bash": "Terminal file manager",
-    "Leetcode": "DSA practice solutions"
+    "Stem-OS": "Game-based STEM learning platform",
+    "Stock-Sense": "Inventory & audit management system"
   },
   "ascii_image": "avatar"
 }
